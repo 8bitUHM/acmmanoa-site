@@ -247,7 +247,34 @@ class Event(models.Model):
         return self.title
 
     def delete(self, *args, **kwargs):
+        # Extra images are removed by CASCADE, which skips EventImage.delete(), so clean up their files here
+        extra_image_names = list(self.images.values_list('image', flat=True))
         super(Event, self).delete(*args, **kwargs)
+        File.objects.filter(filename = self.image.name).delete()
+        File.objects.filter(filename__in = extra_image_names).delete()
+
+class EventImage(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='images')
+    image = models.ImageField(
+        upload_to="website.File/bytes/filename/mimetype",
+        help_text='''
+        Please compress the image and convert type to webp before uploading.
+        https://imagecompressor.com,
+        https://cloudconvert.com/webp-converter
+        '''
+    )
+    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first")
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        verbose_name = "Event image"
+        verbose_name_plural = "Event images"
+
+    def __str__(self):
+        return f"{self.event.title} image {self.sort_order}"
+
+    def delete(self, *args, **kwargs):
+        super(EventImage, self).delete(*args, **kwargs)
         File.objects.filter(filename = self.image.name).delete()
 
 class ACMKekuhaupioCohort(models.Model):

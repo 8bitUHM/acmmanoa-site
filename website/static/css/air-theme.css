@@ -127,6 +127,7 @@
 .air .ev-chip{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:600;color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 15px;}
 .air .ev-chip svg{color:var(--sig-d);}
 .air .ev-detail-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr);gap:32px;align-items:start;}
+.air .ev-photos{display:flex;flex-direction:column;gap:20px;min-width:0;}
 .air .ev-photo{border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 60px -46px color-mix(in srgb, var(--sig) 55%, transparent);background:linear-gradient(160deg, var(--sig-light), #fff);display:flex;justify-content:center;align-items:flex-start;}
 .air .ev-photo img{display:block;width:100%;height:auto;max-height:none;object-fit:contain;}
 .air .ev-photo .ev-placeholder{display:flex;align-items:center;justify-content:center;width:100%;min-height:280px;color:var(--muted);}
