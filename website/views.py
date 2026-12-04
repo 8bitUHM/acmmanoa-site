@@ -33,7 +33,7 @@ def about(request):
 def events(request):
     from django.utils import timezone as dj_timezone
 
-    all_events = Event.objects.select_related('sig').order_by('event_date')
+    all_events = Event.objects.prefetch_related('sigs').order_by('event_date')
     sigs = SIGS.objects.all()
 
     events_data = []
@@ -47,7 +47,7 @@ def events(request):
             'time': local_dt.strftime('%H:%M'),
             'location': ev.location or '',
             'kind': ev.kind,
-            'sig': ev.sig.slug if ev.sig else None,
+            'sigs': [s.slug for s in ev.sigs.all()],
         })
 
     sigs_data = []
@@ -69,6 +69,7 @@ def events(request):
 
 def event_detail(request, slug):
     event = get_object_or_404(Event, slug=slug)
+    event_sigs = list(event.sigs.order_by('name'))
 
     if event.image:
         og_image_url = request.build_absolute_uri(
@@ -81,6 +82,7 @@ def event_detail(request, slug):
 
     return render(request, 'pages/event_detail.html', {
         "event": event,
+        "event_sigs": event_sigs,
         "og_image_url": og_image_url,
     })
 

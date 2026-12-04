@@ -117,8 +117,17 @@
   var today = new Date();
   var cur = {year: today.getFullYear(), month: today.getMonth()};
 
+  var ACM_COLOR = '#3F6FE6';
+
+  // Known SIGs on an event (skips slugs with no matching SIG)
+  function eventSigs(ev) {
+    return (ev.sigs || []).filter(function(slug){ return sigMap[slug]; });
+  }
+
+  // SIG color when there is exactly one SIG, ACM blue when there are none or several
   function getColor(ev) {
-    return (ev.sig && sigMap[ev.sig]) ? sigMap[ev.sig].color : '#3F6FE6';
+    var sigs = eventSigs(ev);
+    return sigs.length === 1 ? sigMap[sigs[0]].color : ACM_COLOR;
   }
 
   function hexRgba(hex, a) {
@@ -129,8 +138,11 @@
     return 'rgba('+r+','+g+','+b+','+a+')';
   }
 
-  function filterKey(ev) {
-    return ev.sig || 'acm';
+  // No SIGs: shown with the ACM Events chip. SIGs: shown if any of them is selected.
+  function isVisible(ev) {
+    var sigs = eventSigs(ev);
+    if (!sigs.length) return activeFilters.has('acm');
+    return sigs.some(function(slug){ return activeFilters.has(slug); });
   }
 
   function padStr(n) {
@@ -190,7 +202,7 @@
         if (isTd) cell.classList.add('is-today');
 
         var evItems = EVENTS.filter(function(ev){
-          return ev.date === dateStr && activeFilters.has(filterKey(ev));
+          return ev.date === dateStr && isVisible(ev);
         });
 
         var meetItems = SIGS.filter(function(sig){
@@ -232,7 +244,7 @@
   function renderUpcoming() {
     var ts = today.getFullYear()+'-'+padStr(today.getMonth()+1)+'-'+padStr(today.getDate());
     var upcoming = EVENTS
-      .filter(function(ev){ return ev.date >= ts && activeFilters.has(filterKey(ev)); })
+      .filter(function(ev){ return ev.date >= ts && isVisible(ev); })
       .sort(function(a,b){ return a.date.localeCompare(b.date) || a.time.localeCompare(b.time); })
       .slice(0, 10);
 
@@ -252,11 +264,11 @@
       var y = parseInt(parts[0], 10), m = parseInt(parts[1], 10) - 1, dayN = parseInt(parts[2], 10);
       var d = new Date(y, m, dayN);
       var monS = d.toLocaleString('en-US',{month:'short'}).toUpperCase();
-      var sig = ev.sig ? sigMap[ev.sig] : null;
-      var color = getColor(ev);
-
       var badges = '';
-      if (sig) badges += '<span class="ev-kind" style="background:'+hexRgba(color,0.12)+';color:'+color+'">'+esc(sig.name)+'</span>';
+      eventSigs(ev).forEach(function(slug){
+        var sig = sigMap[slug];
+        badges += '<span class="ev-kind" style="background:'+hexRgba(sig.color,0.12)+';color:'+sig.color+'">'+esc(sig.name)+'</span>';
+      });
       if (ev.kind && ev.kind !== 'other') badges += '<span class="ev-kind" style="background:var(--wash);color:var(--soft)">'+esc(ev.kind)+'</span>';
 
       return '<a class="ev" href="/events/'+ev.slug+'/">' +

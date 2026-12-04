@@ -1,4 +1,6 @@
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.core.files import File as DjangoFile
@@ -553,3 +555,81 @@ class ModelValidationTest(TestCase):
         )
         with self.assertRaises(Exception):
             faq.full_clean()  # This will trigger validation
+
+
+class EventSIGsTest(TestCase):
+    def setUp(self):
+        self.webdev = SIGS.objects.create(name="Web Dev", slug="webdev", primary_color="#FF0000")
+        self.games = SIGS.objects.create(name="Game Dev", slug="gamedev", primary_color="#00FF00")
+        self.event = Event.objects.create(
+            title="Halloween Social",
+            slug="halloween-social",
+            description="Spooky",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def test_event_can_have_many_sigs(self):
+        self.event.sigs.add(self.webdev, self.games)
+        self.assertEqual(set(self.event.sigs.all()), {self.webdev, self.games})
+        self.assertIn(self.event, self.webdev.events.all())
+
+    def test_detail_lists_every_sig(self):
+        self.event.sigs.add(self.webdev, self.games)
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertContains(response, 'href="/sigs/webdev/"')
+        self.assertContains(response, 'href="/sigs/gamedev/"')
+
+    def test_detail_without_sigs_says_acm(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertContains(response, "ACM Mānoa")
+        self.assertNotContains(response, 'href="/sigs/webdev/"')
+        self.assertNotContains(response, 'href="/sigs/gamedev/"')
+
+    def test_events_page_emits_sig_list(self):
+        self.event.sigs.add(self.webdev, self.games)
+        response = self.client.get("/events/")
+        self.assertEqual(response.status_code, 200)
+        data = {ev["slug"]: ev for ev in response.context["events_data"]}
+        self.assertEqual(sorted(data["halloween-social"]["sigs"]), ["gamedev", "webdev"])
+
+    def test_events_page_event_without_sigs(self):
+        response = self.client.get("/events/")
+        data = {ev["slug"]: ev for ev in response.context["events_data"]}
+        self.assertEqual(data["halloween-social"]["sigs"], [])
+
+
+class EventSigDataMigrationTest(TransactionTestCase):
+    migrate_from = [("website", "0041_sigs_expanded_name")]
+    migrate_to = [("website", "0042_event_sigs")]
+
+    def test_existing_sig_is_kept(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        OldSIGS = old_apps.get_model("website", "SIGS")
+        OldEvent = old_apps.get_model("website", "Event")
+        sig = OldSIGS.objects.create(name="Web Dev", slug="webdev")
+        OldEvent.objects.create(
+            title="With SIG", slug="with-sig", description="x",
+            event_date=timezone.now(), sig=sig,
+        )
+        OldEvent.objects.create(
+            title="No SIG", slug="no-sig", description="x",
+            event_date=timezone.now(),
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(self.migrate_to)
+        new_apps = executor.loader.project_state(self.migrate_to).apps
+        NewEvent = new_apps.get_model("website", "Event")
+        self.assertEqual(
+            list(NewEvent.objects.get(slug="with-sig").sigs.values_list("slug", flat=True)),
+            ["webdev"],
+        )
+        self.assertEqual(NewEvent.objects.get(slug="no-sig").sigs.count(), 0)
+
+        # Bring the schema back to the latest migration for later tests
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())

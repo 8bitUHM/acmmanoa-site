@@ -49,9 +49,10 @@ class CarouselImageAdmin(admin.ModelAdmin):
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ["title"]}
-    list_display = ('title', 'event_date', 'sig', 'kind', 'location')
-    list_filter = ('sig', 'kind')
+    list_display = ('title', 'event_date', 'sig_names', 'kind', 'location')
+    list_filter = ('sigs', 'kind')
     search_fields = ('title', 'description', 'location')
+    filter_horizontal = ('sigs',)
     fieldsets = (
         ('Event Details', {
             'fields': ('title', 'slug', 'image', 'description')
@@ -60,10 +61,27 @@ class EventAdmin(admin.ModelAdmin):
             'fields': ('event_date', 'location')
         }),
         ('Classification', {
-            'fields': ('sig', 'kind'),
-            'description': 'Optionally link to a SIG and categorize the event type.'
+            'fields': ('sigs', 'kind'),
+            'description': 'Optionally link one or more existing SIGs and categorize the event type. New SIGs are created from SIG admin.'
         }),
     )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'sigs':
+            # Only pick existing SIGs here; new SIGs are created from SIG admin
+            formfield.widget.can_add_related = False
+            formfield.widget.can_change_related = False
+            formfield.widget.can_delete_related = False
+            formfield.widget.can_view_related = False
+        return formfield
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('sigs')
+
+    @admin.display(description='SIGs')
+    def sig_names(self, obj):
+        return ', '.join(sig.name for sig in obj.sigs.all()) or 'ACM'
 
 @admin.register(Sponsor)
 class SponsorAdmin(admin.ModelAdmin):

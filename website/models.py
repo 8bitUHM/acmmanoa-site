@@ -227,13 +227,12 @@ class Event(models.Model):
     description = models.TextField()
     event_date = models.DateTimeField(help_text="It is in 24-hour format")
     location = models.CharField(max_length=255, help_text="Location where the event will take place", blank=True)
-    sig = models.ForeignKey(
+    sigs = models.ManyToManyField(
         'SIGS',
-        on_delete=models.SET_NULL,
-        null=True,
         blank=True,
         related_name='events',
-        help_text="SIG hosting this event. Leave blank for general ACM events."
+        verbose_name='SIGs',
+        help_text="SIGs hosting this event. Leave empty for a general ACM event."
     )
     kind = models.CharField(
         max_length=50,
