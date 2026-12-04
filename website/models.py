@@ -227,13 +227,12 @@ class Event(models.Model):
     description = models.TextField()
     event_date = models.DateTimeField(help_text="It is in 24-hour format")
     location = models.CharField(max_length=255, help_text="Location where the event will take place", blank=True)
-    sig = models.ForeignKey(
+    sigs = models.ManyToManyField(
         'SIGS',
-        on_delete=models.SET_NULL,
-        null=True,
         blank=True,
         related_name='events',
-        help_text="SIG hosting this event. Leave blank for general ACM events."
+        verbose_name='SIGs',
+        help_text="SIGs hosting this event. Leave empty for a general ACM event."
     )
     kind = models.CharField(
         max_length=50,
@@ -241,14 +240,64 @@ class Event(models.Model):
         default='other',
         help_text="Type of event"
     )
+    show_acm_as_host = models.BooleanField(
+        default=False,
+        verbose_name="Show ACM as a host",
+        help_text="List ACM Mānoa as a host in addition to the SIGs or outside hosts. ACM is always listed when there are no other hosts."
+    )
+    rsvp_link = models.URLField(
+        blank=True,
+        help_text="Optional RSVP or registration URL (Google Form, Discord event, etc.)",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self): 
         return self.title
 
     def delete(self, *args, **kwargs):
+        # Extra images are removed by CASCADE, which skips EventImage.delete(), so clean up their files here
+        extra_image_names = list(self.images.values_list('image', flat=True))
         super(Event, self).delete(*args, **kwargs)
         File.objects.filter(filename = self.image.name).delete()
+        File.objects.filter(filename__in = extra_image_names).delete()
+
+class EventImage(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='images')
+    image = models.ImageField(
+        upload_to="website.File/bytes/filename/mimetype",
+        help_text='''
+        Please compress the image and convert type to webp before uploading.
+        https://imagecompressor.com,
+        https://cloudconvert.com/webp-converter
+        '''
+    )
+    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first")
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        verbose_name = "Event image"
+        verbose_name_plural = "Event images"
+
+    def __str__(self):
+        return f"{self.event.title} image {self.sort_order}"
+
+    def delete(self, *args, **kwargs):
+        super(EventImage, self).delete(*args, **kwargs)
+        File.objects.filter(filename = self.image.name).delete()
+
+class EventHost(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='hosts')
+    name = models.CharField(max_length=150, help_text="Outside host or sponsor for this event, e.g. Hawaii Tech Days")
+    url = models.URLField(blank=True, help_text="Optional link to the host's website")
+    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first")
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        verbose_name = "Outside host"
+        verbose_name_plural = "Outside hosts"
+
+    def __str__(self):
+        return self.name
 
 class ACMKekuhaupioCohort(models.Model):
     name = models.CharField(max_length=200)

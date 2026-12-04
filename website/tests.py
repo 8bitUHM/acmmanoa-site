@@ -1,5 +1,7 @@
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.contrib.auth.models import User
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.urls import NoReverseMatch, reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
@@ -11,6 +13,8 @@ from .models import (
     SIGSLeadership,
     CarouselImage,
     Event,
+    EventHost,
+    EventImage,
     ACMKekuhaupioCohort,
     Leadership,
     FAQ
@@ -576,3 +580,221 @@ class RetiredCohortsAndImpactTest(TestCase):
         change_page = self.client.get(f"/admin/website/acmkekuhaupiocohort/{cohort.id}/change/")
         self.assertEqual(change_page.status_code, 200)
         self.assertNotContains(change_page, 'name="_save"')
+
+
+class EventSIGsTest(TestCase):
+    def setUp(self):
+        self.webdev = SIGS.objects.create(name="Web Dev", slug="webdev", primary_color="#FF0000")
+        self.games = SIGS.objects.create(name="Game Dev", slug="gamedev", primary_color="#00FF00")
+        self.event = Event.objects.create(
+            title="Halloween Social",
+            slug="halloween-social",
+            description="Spooky",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def test_event_can_have_many_sigs(self):
+        self.event.sigs.add(self.webdev, self.games)
+        self.assertEqual(set(self.event.sigs.all()), {self.webdev, self.games})
+        self.assertIn(self.event, self.webdev.events.all())
+
+    def test_detail_lists_every_sig(self):
+        self.event.sigs.add(self.webdev, self.games)
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertContains(response, 'href="/sigs/webdev/"')
+        self.assertContains(response, 'href="/sigs/gamedev/"')
+
+    def test_detail_without_sigs_says_acm(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertContains(response, "ACM Mānoa")
+        self.assertNotContains(response, 'href="/sigs/webdev/"')
+        self.assertNotContains(response, 'href="/sigs/gamedev/"')
+
+    def test_events_page_emits_sig_list(self):
+        self.event.sigs.add(self.webdev, self.games)
+        response = self.client.get("/events/")
+        self.assertEqual(response.status_code, 200)
+        data = {ev["slug"]: ev for ev in response.context["events_data"]}
+        self.assertEqual(sorted(data["halloween-social"]["sigs"]), ["gamedev", "webdev"])
+
+    def test_events_page_event_without_sigs(self):
+        response = self.client.get("/events/")
+        data = {ev["slug"]: ev for ev in response.context["events_data"]}
+        self.assertEqual(data["halloween-social"]["sigs"], [])
+
+
+class EventSigDataMigrationTest(TransactionTestCase):
+    migrate_from = [("website", "0043_eventimage")]
+    migrate_to = [("website", "0044_event_sigs")]
+
+    def test_existing_sig_is_kept(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        OldSIGS = old_apps.get_model("website", "SIGS")
+        OldEvent = old_apps.get_model("website", "Event")
+        sig = OldSIGS.objects.create(name="Web Dev", slug="webdev")
+        OldEvent.objects.create(
+            title="With SIG", slug="with-sig", description="x",
+            event_date=timezone.now(), sig=sig,
+        )
+        OldEvent.objects.create(
+            title="No SIG", slug="no-sig", description="x",
+            event_date=timezone.now(),
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(self.migrate_to)
+        new_apps = executor.loader.project_state(self.migrate_to).apps
+        NewEvent = new_apps.get_model("website", "Event")
+        self.assertEqual(
+            list(NewEvent.objects.get(slug="with-sig").sigs.values_list("slug", flat=True)),
+            ["webdev"],
+        )
+        self.assertEqual(NewEvent.objects.get(slug="no-sig").sigs.count(), 0)
+
+        # Bring the schema back to the latest migration for later tests
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class EventHostTest(TestCase):
+    def setUp(self):
+        self.sig = SIGS.objects.create(name="Web Dev", slug="webdev")
+        self.event = Event.objects.create(
+            title="Tech Days Booth",
+            slug="tech-days-booth",
+            description="Outside event",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def hosted_by(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        return response.context["event_sigs"], response.context["event_hosts"], response.context["show_acm"], response
+
+    def test_no_hosts_shows_acm(self):
+        sigs, hosts, show_acm, _ = self.hosted_by()
+        self.assertEqual((sigs, hosts, show_acm), ([], [], True))
+
+    def test_outside_host_without_acm(self):
+        EventHost.objects.create(event=self.event, name="Hawaii Tech Days", url="https://techdays.example.com")
+        EventHost.objects.create(event=self.event, name="Defense")
+        _, hosts, show_acm, response = self.hosted_by()
+        self.assertFalse(show_acm)
+        self.assertEqual([h.name for h in hosts], ["Hawaii Tech Days", "Defense"])
+        self.assertContains(response, '<a href="https://techdays.example.com" target="_blank" rel="noopener">Hawaii Tech Days</a>')
+        self.assertNotContains(response, '<a href="">Defense</a>')
+        self.assertContains(response, "Defense")
+
+    def test_hosts_follow_sort_order(self):
+        EventHost.objects.create(event=self.event, name="Second", sort_order=2)
+        EventHost.objects.create(event=self.event, name="First", sort_order=1)
+        _, hosts, _, _ = self.hosted_by()
+        self.assertEqual([h.name for h in hosts], ["First", "Second"])
+
+    def test_show_acm_as_host_adds_acm(self):
+        self.event.sigs.add(self.sig)
+        EventHost.objects.create(event=self.event, name="Defense")
+        self.event.show_acm_as_host = True
+        self.event.save()
+        sigs, hosts, show_acm, response = self.hosted_by()
+        self.assertTrue(show_acm)
+        self.assertContains(response, 'href="/sigs/webdev/">Web Dev</a>, Defense, ACM Mānoa')
+
+    def test_sig_only_does_not_show_acm(self):
+        self.event.sigs.add(self.sig)
+        _, _, show_acm, _ = self.hosted_by()
+        self.assertFalse(show_acm)
+
+    def test_deleting_event_deletes_hosts(self):
+        EventHost.objects.create(event=self.event, name="Defense")
+        self.event.delete()
+        self.assertEqual(EventHost.objects.count(), 0)
+
+
+class EventImageTest(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            title="Photo Event",
+            slug="photo-event",
+            description="Lots of photos",
+            event_date=timezone.now() + timedelta(days=1),
+            image=SimpleUploadedFile("primary.webp", b"primary", content_type="image/webp"),
+        )
+
+    def add_image(self, name, sort_order):
+        return EventImage.objects.create(
+            event=self.event,
+            image=SimpleUploadedFile(name, b"extra", content_type="image/webp"),
+            sort_order=sort_order,
+        )
+
+    def test_images_ordered_by_sort_order(self):
+        second = self.add_image("second.webp", 2)
+        first = self.add_image("first.webp", 1)
+        self.assertEqual(list(self.event.images.all()), [first, second])
+
+    def test_deleting_extra_image_removes_file(self):
+        extra = self.add_image("extra.webp", 0)
+        name = extra.image.name
+        self.assertEqual(File.objects.filter(filename=name).count(), 1)
+        extra.delete()
+        self.assertEqual(File.objects.filter(filename=name).count(), 0)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+
+    def test_deleting_event_removes_extra_image_files(self):
+        name = self.add_image("extra.webp", 0).image.name
+        self.event.delete()
+        self.assertEqual(EventImage.objects.count(), 0)
+        self.assertEqual(File.objects.filter(filename=name).count(), 0)
+
+    def test_detail_page_shows_primary_then_extras(self):
+        self.add_image("later.webp", 5)
+        self.add_image("sooner.webp", 1)
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertEqual(body.count('class="ev-photo"'), 3)
+        self.assertNotIn("ev-placeholder", body)
+        self.assertLess(body.index("primary"), body.index("sooner"))
+        self.assertLess(body.index("sooner"), body.index("later"))
+
+    def test_detail_page_placeholder_when_no_images(self):
+        event = Event.objects.create(
+            title="Bare Event",
+            slug="bare-event",
+            description="No photos",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+        response = self.client.get(f"/events/{event.slug}/")
+        self.assertContains(response, "ev-placeholder")
+        self.assertContains(response, 'class="ev-photo"', count=1)
+
+
+class EventRSVPLinkTest(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            title="RSVP Event",
+            slug="rsvp-event",
+            description="Come hang out",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def test_rsvp_link_defaults_blank(self):
+        self.assertEqual(self.event.rsvp_link, "")
+
+    def test_no_rsvp_button_without_link(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, ">RSVP<")
+
+    def test_rsvp_buttons_with_link(self):
+        self.event.rsvp_link = "https://forms.example.com/rsvp"
+        self.event.save()
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="https://forms.example.com/rsvp"', count=2)
+        self.assertContains(response, ">RSVP<", count=2)
