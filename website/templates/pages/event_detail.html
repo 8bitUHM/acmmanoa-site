@@ -70,7 +70,12 @@
       {% endif %}
     </div>
     <div class="cta">
+      {% if event.rsvp_link %}
+      <a href="{{ event.rsvp_link }}" target="_blank" rel="noopener" class="btn btn-sig">RSVP</a>
+      <a href="https://discord.gg/RvuXUadKTg" target="_blank" rel="noopener" class="btn btn-ghost">Join on Discord</a>
+      {% else %}
       <a href="https://discord.gg/RvuXUadKTg" target="_blank" rel="noopener" class="btn btn-sig">Join on Discord</a>
+      {% endif %}
       <a href="{% url 'events' %}" class="btn btn-ghost">All events</a>
     </div>
   </div>
@@ -104,6 +109,12 @@
           <div class="prose">
             <p>{{ event.description|linebreaks }}</p>
           </div>
+        </div>
+        {% endif %}
+
+        {% if event.rsvp_link %}
+        <div style="margin-bottom:20px;">
+          <a href="{{ event.rsvp_link }}" target="_blank" rel="noopener" class="btn btn-sig">RSVP</a>
         </div>
         {% endif %}
 
