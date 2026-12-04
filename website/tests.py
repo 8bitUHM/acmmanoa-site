@@ -600,8 +600,8 @@ class EventSIGsTest(TestCase):
 
 
 class EventSigDataMigrationTest(TransactionTestCase):
-    migrate_from = [("website", "0041_sigs_expanded_name")]
-    migrate_to = [("website", "0042_event_sigs")]
+    migrate_from = [("website", "0043_eventimage")]
+    migrate_to = [("website", "0044_event_sigs")]
 
     def test_existing_sig_is_kept(self):
         executor = MigrationExecutor(connection)
