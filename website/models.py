@@ -240,6 +240,11 @@ class Event(models.Model):
         default='other',
         help_text="Type of event"
     )
+    show_acm_as_host = models.BooleanField(
+        default=False,
+        verbose_name="Show ACM as a host",
+        help_text="List ACM Mānoa as a host in addition to the SIGs or outside hosts. ACM is always listed when there are no other hosts."
+    )
     rsvp_link = models.URLField(
         blank=True,
         help_text="Optional RSVP or registration URL (Google Form, Discord event, etc.)",
@@ -279,6 +284,20 @@ class EventImage(models.Model):
     def delete(self, *args, **kwargs):
         super(EventImage, self).delete(*args, **kwargs)
         File.objects.filter(filename = self.image.name).delete()
+
+class EventHost(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='hosts')
+    name = models.CharField(max_length=150, help_text="Outside host or sponsor for this event, e.g. Hawaii Tech Days")
+    url = models.URLField(blank=True, help_text="Optional link to the host's website")
+    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first")
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        verbose_name = "Outside host"
+        verbose_name_plural = "Outside hosts"
+
+    def __str__(self):
+        return self.name
 
 class ACMKekuhaupioCohort(models.Model):
     name = models.CharField(max_length=200)

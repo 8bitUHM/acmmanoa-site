@@ -70,6 +70,9 @@ def events(request):
 def event_detail(request, slug):
     event = get_object_or_404(Event, slug=slug)
     event_sigs = list(event.sigs.order_by('name'))
+    event_hosts = list(event.hosts.order_by('sort_order', 'id'))
+    # ACM is listed when officers ask for it, or when nobody else is hosting
+    show_acm = event.show_acm_as_host or not (event_sigs or event_hosts)
 
     if event.image:
         og_image_url = request.build_absolute_uri(
@@ -85,6 +88,8 @@ def event_detail(request, slug):
     return render(request, 'pages/event_detail.html', {
         "event": event,
         "event_sigs": event_sigs,
+        "event_hosts": event_hosts,
+        "show_acm": show_acm,
         "extra_images": extra_images,
         "og_image_url": og_image_url,
     })

@@ -169,7 +169,7 @@
             <div>
               <div class="k">Hosted by</div>
               <div class="v">
-                {% for sig in event_sigs %}<a href="{% url 'sig_detail' sig.slug %}">{{ sig.name }}</a>{% if not forloop.last %}, {% endif %}{% empty %}ACM Mānoa{% endfor %}
+                {% for sig in event_sigs %}<a href="{% url 'sig_detail' sig.slug %}">{{ sig.name }}</a>{% if not forloop.last or event_hosts or show_acm %}, {% endif %}{% endfor %}{% for host in event_hosts %}{% if host.url %}<a href="{{ host.url }}" target="_blank" rel="noopener">{{ host.name }}</a>{% else %}{{ host.name }}{% endif %}{% if not forloop.last or show_acm %}, {% endif %}{% endfor %}{% if show_acm %}ACM Mānoa{% endif %}
               </div>
             </div>
           </div>

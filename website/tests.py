@@ -11,6 +11,7 @@ from .models import (
     SIGSLeadership,
     CarouselImage,
     Event,
+    EventHost,
     EventImage,
     ACMKekuhaupioCohort,
     Leadership,
@@ -634,6 +635,61 @@ class EventSigDataMigrationTest(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
         executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class EventHostTest(TestCase):
+    def setUp(self):
+        self.sig = SIGS.objects.create(name="Web Dev", slug="webdev")
+        self.event = Event.objects.create(
+            title="Tech Days Booth",
+            slug="tech-days-booth",
+            description="Outside event",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def hosted_by(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        return response.context["event_sigs"], response.context["event_hosts"], response.context["show_acm"], response
+
+    def test_no_hosts_shows_acm(self):
+        sigs, hosts, show_acm, _ = self.hosted_by()
+        self.assertEqual((sigs, hosts, show_acm), ([], [], True))
+
+    def test_outside_host_without_acm(self):
+        EventHost.objects.create(event=self.event, name="Hawaii Tech Days", url="https://techdays.example.com")
+        EventHost.objects.create(event=self.event, name="Defense")
+        _, hosts, show_acm, response = self.hosted_by()
+        self.assertFalse(show_acm)
+        self.assertEqual([h.name for h in hosts], ["Hawaii Tech Days", "Defense"])
+        self.assertContains(response, '<a href="https://techdays.example.com" target="_blank" rel="noopener">Hawaii Tech Days</a>')
+        self.assertNotContains(response, '<a href="">Defense</a>')
+        self.assertContains(response, "Defense")
+
+    def test_hosts_follow_sort_order(self):
+        EventHost.objects.create(event=self.event, name="Second", sort_order=2)
+        EventHost.objects.create(event=self.event, name="First", sort_order=1)
+        _, hosts, _, _ = self.hosted_by()
+        self.assertEqual([h.name for h in hosts], ["First", "Second"])
+
+    def test_show_acm_as_host_adds_acm(self):
+        self.event.sigs.add(self.sig)
+        EventHost.objects.create(event=self.event, name="Defense")
+        self.event.show_acm_as_host = True
+        self.event.save()
+        sigs, hosts, show_acm, response = self.hosted_by()
+        self.assertTrue(show_acm)
+        self.assertContains(response, 'href="/sigs/webdev/">Web Dev</a>, Defense, ACM Mānoa')
+
+    def test_sig_only_does_not_show_acm(self):
+        self.event.sigs.add(self.sig)
+        _, _, show_acm, _ = self.hosted_by()
+        self.assertFalse(show_acm)
+
+    def test_deleting_event_deletes_hosts(self):
+        EventHost.objects.create(event=self.event, name="Defense")
+        self.event.delete()
+        self.assertEqual(EventHost.objects.count(), 0)
 
 
 class EventImageTest(TestCase):
