@@ -613,3 +613,29 @@ class EventImageTest(TestCase):
         response = self.client.get(f"/events/{event.slug}/")
         self.assertContains(response, "ev-placeholder")
         self.assertContains(response, 'class="ev-photo"', count=1)
+
+
+class EventRSVPLinkTest(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            title="RSVP Event",
+            slug="rsvp-event",
+            description="Come hang out",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def test_rsvp_link_defaults_blank(self):
+        self.assertEqual(self.event.rsvp_link, "")
+
+    def test_no_rsvp_button_without_link(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, ">RSVP<")
+
+    def test_rsvp_buttons_with_link(self):
+        self.event.rsvp_link = "https://forms.example.com/rsvp"
+        self.event.save()
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="https://forms.example.com/rsvp"', count=2)
+        self.assertContains(response, ">RSVP<", count=2)

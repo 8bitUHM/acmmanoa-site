@@ -241,6 +241,10 @@ class Event(models.Model):
         default='other',
         help_text="Type of event"
     )
+    rsvp_link = models.URLField(
+        blank=True,
+        help_text="Optional RSVP or registration URL (Google Form, Discord event, etc.)",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self): 
