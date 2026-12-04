@@ -46,8 +46,16 @@ class SIGSAdmin(admin.ModelAdmin):
 class CarouselImageAdmin(admin.ModelAdmin):
     pass
 
+class EventHostInline(admin.TabularInline):
+    model = EventHost
+    extra = 1
+    fields = ('name', 'url', 'sort_order')
+    verbose_name = "Outside host"
+    verbose_name_plural = "Outside hosts (outside host or sponsor for this event; leave empty when ACM or a SIG is the only host)"
+
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
+    inlines = [EventHostInline]
     prepopulated_fields = {"slug": ["title"]}
     list_display = ('title', 'event_date', 'sig_names', 'kind', 'location')
     list_filter = ('sigs', 'kind')
@@ -61,7 +69,7 @@ class EventAdmin(admin.ModelAdmin):
             'fields': ('event_date', 'location')
         }),
         ('Classification', {
-            'fields': ('sigs', 'kind'),
+            'fields': ('sigs', 'show_acm_as_host', 'kind'),
             'description': 'Optionally link one or more existing SIGs and categorize the event type. New SIGs are created from SIG admin.'
         }),
     )
