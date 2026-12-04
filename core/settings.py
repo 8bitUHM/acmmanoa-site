@@ -190,7 +190,15 @@ STATICFILES_DIRS = [p for p in [BASE_DIR / 'static'] if p.is_dir()]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-DEFAULT_FILE_STORAGE = 'db_file_storage.storage.DatabaseFileStorage'
+# DEFAULT_FILE_STORAGE was removed in Django 5.1; STORAGES replaces it
+STORAGES = {
+    'default': {
+        'BACKEND': 'db_file_storage.storage.DatabaseFileStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
 
 try:
     from .local_settings import * 
