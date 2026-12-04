@@ -137,6 +137,8 @@
 .air .ev-irow .ico{flex-shrink:0;width:38px;height:38px;border-radius:11px;background:var(--sig-light);color:var(--sig-d);display:flex;align-items:center;justify-content:center;}
 .air .ev-irow .k{font-size:12.5px;color:var(--muted);font-weight:600;}
 .air .ev-irow .v{font-size:15.5px;font-weight:600;color:var(--ink);margin-top:2px;}
+.air .ev-irow .v a{color:var(--sig);text-decoration:none;}
+.air .ev-irow .v a:hover{text-decoration:underline;}
 
 /* ---------- profile / leadership cards ---------- */
 .air .people{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;}

@@ -168,7 +168,9 @@
             </div>
             <div>
               <div class="k">Hosted by</div>
-              <div class="v">ACM Mānoa</div>
+              <div class="v">
+                {% for sig in event_sigs %}<a href="{% url 'sig_detail' sig.slug %}">{{ sig.name }}</a>{% if not forloop.last %}, {% endif %}{% empty %}ACM Mānoa{% endfor %}
+              </div>
             </div>
           </div>
         </div>
