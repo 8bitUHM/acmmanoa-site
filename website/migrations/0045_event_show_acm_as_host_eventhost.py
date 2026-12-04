@@ -7,7 +7,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('website', '0042_event_sigs'),
+        ('website', '0044_event_sigs'),
     ]
 
     operations = [
