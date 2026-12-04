@@ -80,9 +80,12 @@ def event_detail(request, slug):
             static('website/acm_logo.png')
         )
 
+    extra_images = list(event.images.order_by('sort_order', 'id'))
+
     return render(request, 'pages/event_detail.html', {
         "event": event,
         "event_sigs": event_sigs,
+        "extra_images": extra_images,
         "og_image_url": og_image_url,
     })
 

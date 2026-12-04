@@ -70,7 +70,12 @@
       {% endif %}
     </div>
     <div class="cta">
+      {% if event.rsvp_link %}
+      <a href="{{ event.rsvp_link }}" target="_blank" rel="noopener" class="btn btn-sig">RSVP</a>
+      <a href="https://discord.gg/RvuXUadKTg" target="_blank" rel="noopener" class="btn btn-ghost">Join on Discord</a>
+      {% else %}
       <a href="https://discord.gg/RvuXUadKTg" target="_blank" rel="noopener" class="btn btn-sig">Join on Discord</a>
+      {% endif %}
       <a href="{% url 'events' %}" class="btn btn-ghost">All events</a>
     </div>
   </div>
@@ -81,11 +86,20 @@
   <div class="wrap-wide">
     <div class="ev-detail-grid">
 
-      <!-- Photo / flyer (left) — full aspect ratio, no crop -->
-      <div class="ev-photo">
+      <!-- Photos / flyers (left) — primary flyer first, then extras; same width, stacked, full aspect ratio, no crop -->
+      <div class="ev-photos">
         {% if event.image %}
-        <img src="{{ event.image.url }}" alt="{{ event.title }}">
-        {% else %}
+        <div class="ev-photo">
+          <img src="{{ event.image.url }}" alt="{{ event.title }}">
+        </div>
+        {% endif %}
+        {% for extra in extra_images %}
+        <div class="ev-photo">
+          <img src="{{ extra.image.url }}" alt="{{ event.title }} photo {{ forloop.counter }}" loading="lazy">
+        </div>
+        {% endfor %}
+        {% if not event.image and not extra_images %}
+        <div class="ev-photo">
         <div class="ev-placeholder">
           <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -93,6 +107,7 @@
             <line x1="8" y1="2" x2="8" y2="6" />
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
+        </div>
         </div>
         {% endif %}
       </div>
@@ -104,6 +119,12 @@
           <div class="prose">
             <p>{{ event.description|linebreaks }}</p>
           </div>
+        </div>
+        {% endif %}
+
+        {% if event.rsvp_link %}
+        <div style="margin-bottom:20px;">
+          <a href="{{ event.rsvp_link }}" target="_blank" rel="noopener" class="btn btn-sig">RSVP</a>
         </div>
         {% endif %}
 

@@ -46,8 +46,16 @@ class SIGSAdmin(admin.ModelAdmin):
 class CarouselImageAdmin(admin.ModelAdmin):
     pass
 
+class EventImageInline(admin.TabularInline):
+    model = EventImage
+    extra = 1
+    fields = ('image', 'sort_order')
+    verbose_name = "Additional image"
+    verbose_name_plural = "Additional images (shown below the main flyer, ordered by sort order)"
+
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
+    inlines = [EventImageInline]
     prepopulated_fields = {"slug": ["title"]}
     list_display = ('title', 'event_date', 'sig_names', 'kind', 'location')
     list_filter = ('sigs', 'kind')
@@ -59,6 +67,10 @@ class EventAdmin(admin.ModelAdmin):
         }),
         ('Schedule', {
             'fields': ('event_date', 'location')
+        }),
+        ('Links', {
+            'fields': ('rsvp_link',),
+            'description': 'Optional RSVP link. Shows an RSVP button on the event page when set.'
         }),
         ('Classification', {
             'fields': ('sigs', 'kind'),

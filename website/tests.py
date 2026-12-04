@@ -11,6 +11,7 @@ from .models import (
     SIGSLeadership,
     CarouselImage,
     Event,
+    EventImage,
     ACMKekuhaupioCohort,
     Leadership,
     FAQ
@@ -633,3 +634,88 @@ class EventSigDataMigrationTest(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
         executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class EventImageTest(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            title="Photo Event",
+            slug="photo-event",
+            description="Lots of photos",
+            event_date=timezone.now() + timedelta(days=1),
+            image=SimpleUploadedFile("primary.webp", b"primary", content_type="image/webp"),
+        )
+
+    def add_image(self, name, sort_order):
+        return EventImage.objects.create(
+            event=self.event,
+            image=SimpleUploadedFile(name, b"extra", content_type="image/webp"),
+            sort_order=sort_order,
+        )
+
+    def test_images_ordered_by_sort_order(self):
+        second = self.add_image("second.webp", 2)
+        first = self.add_image("first.webp", 1)
+        self.assertEqual(list(self.event.images.all()), [first, second])
+
+    def test_deleting_extra_image_removes_file(self):
+        extra = self.add_image("extra.webp", 0)
+        name = extra.image.name
+        self.assertEqual(File.objects.filter(filename=name).count(), 1)
+        extra.delete()
+        self.assertEqual(File.objects.filter(filename=name).count(), 0)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+
+    def test_deleting_event_removes_extra_image_files(self):
+        name = self.add_image("extra.webp", 0).image.name
+        self.event.delete()
+        self.assertEqual(EventImage.objects.count(), 0)
+        self.assertEqual(File.objects.filter(filename=name).count(), 0)
+
+    def test_detail_page_shows_primary_then_extras(self):
+        self.add_image("later.webp", 5)
+        self.add_image("sooner.webp", 1)
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertEqual(body.count('class="ev-photo"'), 3)
+        self.assertNotIn("ev-placeholder", body)
+        self.assertLess(body.index("primary"), body.index("sooner"))
+        self.assertLess(body.index("sooner"), body.index("later"))
+
+    def test_detail_page_placeholder_when_no_images(self):
+        event = Event.objects.create(
+            title="Bare Event",
+            slug="bare-event",
+            description="No photos",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+        response = self.client.get(f"/events/{event.slug}/")
+        self.assertContains(response, "ev-placeholder")
+        self.assertContains(response, 'class="ev-photo"', count=1)
+
+
+class EventRSVPLinkTest(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            title="RSVP Event",
+            slug="rsvp-event",
+            description="Come hang out",
+            event_date=timezone.now() + timedelta(days=1),
+        )
+
+    def test_rsvp_link_defaults_blank(self):
+        self.assertEqual(self.event.rsvp_link, "")
+
+    def test_no_rsvp_button_without_link(self):
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, ">RSVP<")
+
+    def test_rsvp_buttons_with_link(self):
+        self.event.rsvp_link = "https://forms.example.com/rsvp"
+        self.event.save()
+        response = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="https://forms.example.com/rsvp"', count=2)
+        self.assertContains(response, ">RSVP<", count=2)
