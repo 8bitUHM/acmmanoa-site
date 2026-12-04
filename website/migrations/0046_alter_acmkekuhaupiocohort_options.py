@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('website', '0041_sigs_expanded_name'),
+        ('website', '0045_event_show_acm_as_host_eventhost'),
     ]
 
     operations = [
