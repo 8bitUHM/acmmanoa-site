@@ -59,6 +59,10 @@ class EventAdmin(admin.ModelAdmin):
         ('Schedule', {
             'fields': ('event_date', 'location')
         }),
+        ('Links', {
+            'fields': ('rsvp_link',),
+            'description': 'Optional RSVP link. Shows an RSVP button on the event page when set.'
+        }),
         ('Classification', {
             'fields': ('sig', 'kind'),
             'description': 'Optionally link to a SIG and categorize the event type.'
