@@ -275,7 +275,8 @@ class ACMKekuhaupioCohort(models.Model):
         File.objects.filter(filename = self.image.name).delete()
     
     class Meta: 
-        verbose_name = "ACM Kekuhaupio Cohort"
+        verbose_name = "ACM Kekuhaupio Cohort (archived)"
+        verbose_name_plural = "ACM Kekuhaupio Cohorts (archived)"
 
 class Leadership(models.Model):
     TITLE_CHOICES = [
