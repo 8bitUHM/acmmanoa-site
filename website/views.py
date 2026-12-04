@@ -1,6 +1,6 @@
 from django.templatetags.static import static
 from django.shortcuts import render, get_object_or_404
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from .models import *
 
 def health(request):
@@ -127,17 +127,3 @@ def sig_detail(request, slug):
         "og_image_url": og_image_url,
         "sig_colors": sig_colors
     })
-
-# def cohorts(request):
-#     cohorts = ACMKekuhaupioCohort.objects.defer('created_at').all().order_by('-image', '-comments')
-#     semesters = ACMKekuhaupioCohort.objects.all().values_list('semester', flat=True).distinct()
-#     return render(request, 'pages/cohorts.html', {"cohorts": cohorts, "semesters": semesters})
-
-def cohorts(request):
-    raise Http404("Page not found")
-
-# def impact(request):
-#     return render(request, 'pages/impact.html')
-
-def impact(request):
-    raise Http404("Page not found")

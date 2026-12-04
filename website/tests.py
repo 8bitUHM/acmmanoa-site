@@ -1,6 +1,8 @@
 from django.test import TestCase, TransactionTestCase
+from django.contrib.auth.models import User
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.urls import NoReverseMatch, reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.core.files import File as DjangoFile
@@ -557,6 +559,27 @@ class ModelValidationTest(TestCase):
         )
         with self.assertRaises(Exception):
             faq.full_clean()  # This will trigger validation
+
+
+class RetiredCohortsAndImpactTest(TestCase):
+    def test_routes_are_gone(self):
+        for name in ("cohorts", "impact"):
+            with self.assertRaises(NoReverseMatch):
+                reverse(name)
+        self.assertEqual(self.client.get("/cohorts/").status_code, 404)
+        self.assertEqual(self.client.get("/impact/").status_code, 404)
+
+    def test_cohort_admin_is_read_only(self):
+        admin_user = User.objects.create_superuser("admin", "admin@example.test", "test-pass-123")
+        self.client.force_login(admin_user)
+        cohort = ACMKekuhaupioCohort.objects.create(
+            name="Past Student", semester="Fall 2024", accomplishments="Shipped a project"
+        )
+        self.assertEqual(self.client.get("/admin/website/acmkekuhaupiocohort/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/website/acmkekuhaupiocohort/add/").status_code, 403)
+        change_page = self.client.get(f"/admin/website/acmkekuhaupiocohort/{cohort.id}/change/")
+        self.assertEqual(change_page.status_code, 200)
+        self.assertNotContains(change_page, 'name="_save"')
 
 
 class EventSIGsTest(TestCase):

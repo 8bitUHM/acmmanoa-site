@@ -11,6 +11,4 @@ urlpatterns = [
     path('icspace/', icspace, name='icspace'),
     path('sigs/', sigs_index, name='sigs_index'),
     path('sigs/<slug:slug>/', sig_detail, name='sig_detail'),
-    path('impact/', impact, name='impact'),
-    path('cohorts/', cohorts, name='cohorts'),
 ]

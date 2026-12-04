@@ -107,8 +107,16 @@ class SponsorAdmin(admin.ModelAdmin):
     readonly_fields = ['created_at']
 
 @admin.register(ACMKekuhaupioCohort)
-class ACMKekuhaupioCohort(admin.ModelAdmin):
-    readonly_fields = ['created_at']
+class ACMKekuhaupioCohortAdmin(admin.ModelAdmin):
+    # Archived: the public cohorts page was retired (#66). Past records stay viewable, but nothing new can be entered.
+    list_display = ('name', 'semester', 'created_at')
+    list_filter = ('semester',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 @admin.register(Leadership)
 class LeadershipAdmin(admin.ModelAdmin):
