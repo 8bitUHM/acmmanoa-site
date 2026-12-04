@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One deploy at a time. A newer push waits for the running deploy to finish
+# instead of building alongside it (the droplet runs out of memory otherwise).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest

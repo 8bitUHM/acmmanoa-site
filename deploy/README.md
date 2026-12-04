@@ -114,7 +114,13 @@ One-time / renew:
 bash /opt/acmmanoa-site/deploy/setup-https.sh
 ```
 
-A monthly cron for the `deploy` user renews certificates (1st of month at 03:00 UTC).
+A daily cron for the `deploy` user (03:00 UTC) renews certificates when fewer than 30 days remain. The `openssl -checkend` guard matters: `setup-https.sh` stops nginx while it runs, so it should only run when a renewal is due. Call the script through `bash` so it works even if the file loses its executable bit.
+
+```
+0 3 * * * openssl x509 -checkend 2592000 -noout -in /opt/acmmanoa-site/ssl/cert.pem >/dev/null || bash /opt/acmmanoa-site/deploy/setup-https.sh >> /opt/acmmanoa-site/logs/https-renew.log 2>&1
+```
+
+Check `/opt/acmmanoa-site/logs/https-renew.log` if the certificate is ever close to expiring.
 
 After changing nginx SSL config, reload:
 
