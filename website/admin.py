@@ -53,9 +53,16 @@ class EventHostInline(admin.TabularInline):
     verbose_name = "Outside host"
     verbose_name_plural = "Outside hosts (outside host or sponsor for this event; leave empty when ACM or a SIG is the only host)"
 
+class EventImageInline(admin.TabularInline):
+    model = EventImage
+    extra = 1
+    fields = ('image', 'sort_order')
+    verbose_name = "Additional image"
+    verbose_name_plural = "Additional images (shown below the main flyer, ordered by sort order)"
+
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    inlines = [EventHostInline]
+    inlines = [EventHostInline, EventImageInline]
     prepopulated_fields = {"slug": ["title"]}
     list_display = ('title', 'event_date', 'sig_names', 'kind', 'location')
     list_filter = ('sigs', 'kind')
@@ -67,6 +74,10 @@ class EventAdmin(admin.ModelAdmin):
         }),
         ('Schedule', {
             'fields': ('event_date', 'location')
+        }),
+        ('Links', {
+            'fields': ('rsvp_link',),
+            'description': 'Optional RSVP link. Shows an RSVP button on the event page when set.'
         }),
         ('Classification', {
             'fields': ('sigs', 'show_acm_as_host', 'kind'),

@@ -19,7 +19,7 @@ def copy_sigs_to_sig(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('website', '0041_sigs_expanded_name'),
+        ('website', '0043_eventimage'),
     ]
 
     operations = [
